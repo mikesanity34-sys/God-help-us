@@ -1,0 +1,46 @@
+name: Build Wrong Door APK
+on:
+  push:
+  workflow_dispatch:
+env:
+  # must equal the name of the mod's game folder on your phone
+  GAMEDIR: wdoor
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Extract port zip
+        run: |
+          ls -la
+          test -f WrongDoor-Port.zip || { echo "::error::Upload WrongDoor-Port.zip to the root of the repo"; exit 1; }
+          unzip -qo WrongDoor-Port.zip
+      - name: Fetch freevgui
+        run: |
+          rm -rf hlsdk/freevgui
+          git clone --depth 1 --recurse-submodules https://github.com/FWGS/freevgui hlsdk/freevgui
+      - name: Set game folder
+        run: |
+          cd hlsdk/android/app/src/main
+          sed -i "s|android:value=\"wdoor\"|android:value=\"$GAMEDIR\"|" AndroidManifest.xml
+          sed -i "s|\"gamedir\", \"wdoor\"|\"gamedir\", \"$GAMEDIR\"|" java/su/xash/hlsdk/MainActivity.java
+      - name: Build
+        run: |
+          cd hlsdk/android
+          set -o pipefail
+          bash gradlew assembleDebug --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+      - name: Check libraries
+        run: unzip -l hlsdk/android/app/build/outputs/apk/debug/*.apk | grep -E 'libhl_android_arm64|libclient_android_arm64'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WrongDoor-APK
+          path: hlsdk/android/app/build/outputs/apk/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log
+          path: build.log
