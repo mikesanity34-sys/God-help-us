@@ -23,6 +23,10 @@ jobs:
         run: |
           rm -rf hlsdk/freevgui
           git clone --depth 1 --recurse-submodules https://github.com/FWGS/freevgui hlsdk/freevgui
+          for f in vgui_api.h key_modifiers.h cursor_type.h; do
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FWGS/xash3d-fwgs/master/engine/$f" -o "hlsdk/engine/$f"
+          done
+          grep -q vgui_support_api_t hlsdk/engine/vgui_api.h
       - name: Set game folder
         run: |
           cd hlsdk/android/app/src/main
